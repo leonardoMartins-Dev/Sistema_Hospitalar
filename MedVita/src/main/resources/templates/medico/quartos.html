@@ -1,4 +1,9 @@
 <!doctype html>
+<!--
+  STATUS: IMPLEMENTADO.
+  SPRINT 3: Filtros de quartos disponíveis ou ocupados combinados com tipo.
+  RESPONSÁVEL: Grupo (Sprint 3)
+-->
 <html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
@@ -152,7 +157,8 @@
                 <label for="filtro-disponivel">Situação</label>
                 <select id="filtro-disponivel">
                   <option value="" selected>Todos</option>
-                  <option value="true">Só com vaga</option>
+                  <option value="true">Somente disponíveis</option>
+                  <option value="false">Somente ocupados</option>
                 </select>
               </div>
             </div>

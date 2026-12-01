@@ -44,7 +44,8 @@ import com.example.MedVita.repository.QuartoRepository;
  *     2. internacaoRepository.existsByPacienteIdAndStatus(pacienteId, ATIVA)
  *        -> RegraNegocioException("Este paciente já está internado")
  *     3. internacao = new Internacao(...); internacao.validar()
- *     4. quarto.ocupar()   lança RegraNegocioException se estiver lotado (RN4 e RN5)
+ *     4. quarto.ocupar()   lança QuartoSemVagasException se estiver lotado (RN4 e RN5;
+ *        Sprint 3: exceção própria, que o GlobalExceptionHandler devolve como 409)
  *     5. save da internação. O quarto é salvo sozinho no fim da transação
  *        (o Hibernate percebe que a ocupação mudou), mas pode chamar
  *        quartoRepository.save(quarto) para deixar claro.

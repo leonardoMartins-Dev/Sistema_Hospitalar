@@ -1,6 +1,10 @@
 package com.example.MedVita.controller;
 
 import java.util.List;
+import java.util.Arrays;
+import java.util.Map;
+import com.example.MedVita.criterio.OrdemEmergencia;
+import com.example.MedVita.models.enums.SalaCirurgica;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,6 +26,9 @@ import com.example.MedVita.models.enums.StatusEmergencia;
 import com.example.MedVita.service.EmergenciaCirurgiaService;
 
 /*
+ * SPRINT 3: Catálogo de salas cirúrgicas e escolha de ordenação da fila.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * CONTROLLER DE EMERGÊNCIAS E CIRURGIAS  (também em /consultas)
  * =========================================================
@@ -70,8 +77,9 @@ public class EmergenciaCirurgiaController {
     @GetMapping("/emergencias")
     @PreAuthorize("hasAnyRole('MEDICO', 'ADMIN')")
     public List<AtendimentoEmergencia> filaEmergencia(
-            @RequestParam(required = false) StatusEmergencia status) {
-        return emergenciaCirurgiaService.filaEmergencia(status);
+            @RequestParam(required = false) StatusEmergencia status,
+            @RequestParam(defaultValue = "PRIORIDADE") OrdemEmergencia ordem) {
+        return emergenciaCirurgiaService.filaEmergencia(status, ordem);
     }
 
     @PutMapping("/emergencias/{id}/assumir")
@@ -91,6 +99,13 @@ public class EmergenciaCirurgiaController {
     @PreAuthorize("hasAnyRole('MEDICO', 'ADMIN')")
     public ProcedimentoCirurgico agendarCirurgia(@RequestBody CirurgiaRequest req) {
         return emergenciaCirurgiaService.agendarCirurgia(req);
+    }
+
+    @GetMapping("/cirurgias/salas")
+    @PreAuthorize("hasAnyRole('MEDICO', 'ADMIN')")
+    public List<Map<String, String>> salas() {
+        return Arrays.stream(SalaCirurgica.values())
+                .map(sala -> Map.of("valor", sala.name(), "descricao", sala.getDescricao())).toList();
     }
 
     @GetMapping("/procedimentos")

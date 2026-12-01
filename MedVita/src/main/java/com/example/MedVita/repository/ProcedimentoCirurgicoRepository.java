@@ -7,8 +7,12 @@ import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.example.MedVita.models.ProcedimentoCirurgico;
+import com.example.MedVita.models.enums.SalaCirurgica;
 
 /*
+ * SPRINT 3: Busca reservas da sala em janela que inclui cirurgias atravessando a meia-noite.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * REPOSITÓRIO DE PROCEDIMENTOS CIRÚRGICOS
  * =========================================================
@@ -24,10 +28,12 @@ import com.example.MedVita.models.ProcedimentoCirurgico;
  *       -> procedimentos de um cirurgião (GET /consultas/procedimentos?cirurgiaoId=)
  *
  *   findByProfissionalIdAndDataAndHorario(cirurgiaoId, data, horario)
- *       -> REGRA 3 ao agendar: o service confere com .anyMatch(ProcedimentoCirurgico::ocupaAgenda).
- *          O cirurgião só pode ter procedimentos (podeRealizar), então não
- *          existe consulta dele para dar conflito. O índice único do banco
- *          continua sendo a garantia final.
+ *       -> consulta legada de inícios idênticos; não é usada para disponibilidade.
+ *
+ *   findBySalaAndDataBetween(sala, inicio, fim)
+ *       -> reservas candidatas para AgendaService verificar intervalos sobrepostos.
+ *          Profissional e paciente são conferidos pelo AtendimentoRepository.
+ *          O índice existente protege apenas inícios idênticos do profissional.
  */
 public interface ProcedimentoCirurgicoRepository extends JpaRepository<ProcedimentoCirurgico, Long> {
 
@@ -36,4 +42,5 @@ public interface ProcedimentoCirurgicoRepository extends JpaRepository<Procedime
     List<ProcedimentoCirurgico> findByProfissionalIdAndDataAndHorario(Long cirurgiaoId,
             LocalDate data, LocalTime horario);
 
+    List<ProcedimentoCirurgico> findBySalaAndDataBetween(SalaCirurgica sala, LocalDate inicio, LocalDate fim);
 }

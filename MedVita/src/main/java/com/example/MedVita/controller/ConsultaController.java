@@ -3,6 +3,8 @@ package com.example.MedVita.controller;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import com.example.MedVita.criterio.CriteriosAtendimento;
+import com.example.MedVita.criterio.OrdemAtendimento;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -31,6 +33,9 @@ import com.example.MedVita.service.ConsultaService;
 import com.example.MedVita.service.PacienteService;
 
 /*
+ * SPRINT 3: Pesquisa compõe filtros opcionais com Predicate e recebe Comparator por enum.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * CONTROLLER DE CONSULTAS  (/consultas)
  * =========================================================
@@ -91,8 +96,10 @@ import com.example.MedVita.service.PacienteService;
  * authentication.getName().
  *
  * ERROS
- * Regra quebrada (horário ocupado, mudança de situação proibida, médico
- * incompatível...) -> RegraNegocioException -> 400 com {"message": "..."}.
+ * Mudança de situação proibida -> RegraNegocioException -> 400.
+ * Agenda ocupada -> AtendimentoIndisponivelException -> 409.
+ * Médico incompatível -> ProfissionalIncompativelException -> 422.
+ * As respostas preservam {"timestamp": ..., "message": "..."}.
  * Id inexistente -> RecursoNaoEncontradoException -> 404.
  *
  * USA: ConsultaService
@@ -129,8 +136,18 @@ public class ConsultaController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('MEDICO', 'ADMIN')")
-    public List<Atendimento> listar(@RequestParam(required = false) TipoAtendimento tipo) {
-        return consultaService.listar(tipo);
+    public List<Atendimento> listar(@RequestParam(required = false) TipoAtendimento tipo,
+            @RequestParam(required = false) Long pacienteId,
+            @RequestParam(required = false) Long profissionalId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) LocalDate dataInicio,
+            @RequestParam(required = false) LocalDate dataFim,
+            @RequestParam(defaultValue = "DATA_DESC") OrdemAtendimento ordem) {
+        return consultaService.pesquisar(CriteriosAtendimento.doPaciente(pacienteId)
+                .and(CriteriosAtendimento.doProfissional(profissionalId))
+                .and(CriteriosAtendimento.daModalidade(tipo))
+                .and(CriteriosAtendimento.naSituacao(status))
+                .and(CriteriosAtendimento.noPeriodo(dataInicio, dataFim)), ordem.comparador());
     }
 
     @GetMapping("/minhas")

@@ -1,4 +1,9 @@
 <!doctype html>
+<!--
+  STATUS: IMPLEMENTADO.
+  SPRINT 3: Fila com escolha de ordenação por prioridade ou chegada.
+  RESPONSÁVEL: Grupo (Sprint 3)
+-->
 <html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
@@ -137,7 +142,7 @@
             <div class="card-header">
               <div>
                 <h2>Fila de emergência</h2>
-                <p>Ordenada por prioridade (crítica primeiro) e depois por chegada.</p>
+                <p>Escolha a ordem por prioridade ou por chegada.</p>
               </div>
             </div>
 
@@ -151,6 +156,13 @@
                 </select>
               </div>
 
+              <div class="form-group">
+                <label for="filtro-ordem">Ordenação</label>
+                <select id="filtro-ordem">
+                  <option value="PRIORIDADE">Prioridade</option>
+                  <option value="CHEGADA">Chegada</option>
+                </select>
+              </div>
               <div class="form-group">
                 <label for="medico">Médico que vai assumir</label>
                 <select id="medico">
@@ -189,6 +201,7 @@
     <script>
       const mensagem = document.getElementById("mensagem");
       const tabela = document.getElementById("tabela-emergencias");
+      const filtroOrdem = document.getElementById("filtro-ordem");
       const filtroStatus = document.getElementById("filtro-status");
       const selectMedico = document.getElementById("medico");
 
@@ -233,7 +246,7 @@
       // MONTA A TABELA DA FILA
       async function carregarFila() {
         try {
-          const lista = await api.get("/consultas/emergencias?status=" + filtroStatus.value);
+          const lista = await api.get("/consultas/emergencias?status=" + filtroStatus.value + "&ordem=" + filtroOrdem.value);
 
           if (lista.length === 0) {
             tabela.innerHTML = '<tr><td colspan="7" class="muted">Nenhuma emergência nesta situação.</td></tr>';
@@ -316,6 +329,7 @@
         }
       }
 
+      filtroOrdem.addEventListener("change", carregarFila);
       filtroStatus.addEventListener("change", carregarFila);
 
       carregarSelects();

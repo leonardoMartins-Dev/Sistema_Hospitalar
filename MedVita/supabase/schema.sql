@@ -2,6 +2,8 @@
 -- BANCO DO MEDVITA: CRIA TODAS AS TABELAS (SPRINT 2)
 -- Rode no Supabase: SQL Editor > New query > cole tudo > Run
 -- Responsável: Leonardo Martins
+-- SPRINT 3: sala e duração obrigatórias para cirurgias; índice existente preservado.
+-- RESPONSÁVEL: Grupo (Sprint 3)
 -- =========================================================
 
 -- ATENÇÃO: este script APAGA todas as tabelas do MedVita e cria de novo.
@@ -139,6 +141,9 @@ create table public.atendimentos (
     descricao_procedimento  text,
     tipo_cirurgia           text
                             check (tipo_cirurgia in ('ELETIVA', 'URGENCIA', 'EMERGENCIA')),
+    sala_cirurgica          text
+                            check (sala_cirurgica in ('SALA_1', 'SALA_2', 'SALA_3', 'SALA_4')),
+    duracao_minutos         integer,
     obs_pre_operatorias     text,
     obs_pos_operatorias     text,
     inicio_efetivo          timestamp,                          -- LocalDateTime no Java
@@ -149,11 +154,13 @@ create table public.atendimentos (
     check (tipo = 'EMERGENCIA' or profissional_id is not null),
     check (tipo <> 'ESPECIALIZADA' or especialidade is not null),
     check (tipo <> 'EMERGENCIA' or prioridade is not null),
+    check (tipo <> 'CIRURGIA' or (sala_cirurgica is not null
+           and duracao_minutos is not null and duracao_minutos between 15 and 720)),
     check (tipo <> 'CIRURGIA' or (descricao_procedimento is not null and tipo_cirurgia is not null))
 );
 
--- Regra de Negócio 3: um profissional não pode ter dois atendimentos no mesmo
--- dia e horário. Emergência não marca horário, e o que foi cancelado libera o
+-- Regra de Negócio 3: o AgendaService verifica sobreposição dos intervalos.
+-- Este índice preserva a proteção para inícios no mesmo dia e horário. Emergência não marca horário, e o que foi cancelado libera o
 -- horário (CANCELADA na consulta, CANCELADO na cirurgia).
 create unique index atendimentos_profissional_horario_uk
     on public.atendimentos (profissional_id, data, horario)

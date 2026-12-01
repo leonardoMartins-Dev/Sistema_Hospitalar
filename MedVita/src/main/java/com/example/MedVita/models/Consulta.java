@@ -12,6 +12,9 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
 /*
+ * SPRINT 3: Consultas ocupam intervalos fixos de 30 minutos.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * CONSULTA  (classe ABSTRATA, filha de Atendimento)
  * =========================================================
@@ -74,12 +77,18 @@ import jakarta.persistence.Enumerated;
  *       Polimorfismo de novo: o reagendar() não precisa saber qual é o tipo.
  *
  * REGRA DE NEGÓCIO 3 (o médico não pode ter dois atendimentos no mesmo horário)
- *   Continua valendo: o ConsultaService confere antes de salvar, usando
- *   ocupaAgenda(), e o banco tem o índice único parcial como garantia final.
+ *   AgendaService confere intervalos de profissional e paciente antes de salvar.
+ *   O índice único parcial preservado protege inícios idênticos do profissional;
+ *   não exclui sobreposições com inícios diferentes em pedidos concorrentes.
  */
 
 @Entity
 public abstract class Consulta extends Atendimento {
+
+    public static final int DURACAO_MINUTOS = 30;
+
+    @Override
+    public int getDuracaoMinutos() { return DURACAO_MINUTOS; }
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status")

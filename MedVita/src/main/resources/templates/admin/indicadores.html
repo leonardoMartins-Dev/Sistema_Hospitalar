@@ -1,0 +1,149 @@
+<!doctype html>
+<!--
+  STATUS: IMPLEMENTADO.
+  SPRINT 3: Indicadores do período e ocupação atual com tabelas e cartões.
+  RESPONSÁVEL: Grupo (Sprint 3)
+-->
+<html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="_csrf" th:content="${_csrf.token}" />
+    <meta name="_csrf_header" th:content="${_csrf.headerName}" />
+
+    <title>MEDVITA - Indicadores</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" th:href="@{/css/dashboard.css}" />
+  </head>
+
+  <body>
+    <div class="dash-shell">
+      <aside class="sidebar">
+        <div class="sidebar-logo">
+          <img th:src="@{/images/Logo.png}" alt="Logo MEDVITA" />
+          <div class="sidebar-logo-text">
+            <span>MEDVITA</span>
+            <svg class="sidebar-pulse" viewBox="0 0 120 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M0 12h20l5-8 7 16 6-12 4 8h6l5-9 4 5h20"/></svg>
+          </div>
+        </div>
+
+        <div class="sidebar-role"><span>Administração</span></div>
+
+        <nav class="sidebar-nav">
+          <a th:href="@{/admin}">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9a1 1 0 0 0 1 1h4v-5h2v5h4a1 1 0 0 0 1-1v-9"/></svg>
+            Painel
+          </a>
+
+          <a th:href="@{/admin/medicos}">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M8 3H5.5"/><path d="M15.5 3H13"/><path d="M18 9v2.5a6 6 0 0 1-12 0V9"/><circle cx="19.5" cy="8" r="1.6"/></svg>
+            Médicos
+          </a>
+          <a th:href="@{/admin/indicadores}" class="active">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M13 16V8M18 16V5"/></svg>
+            Indicadores
+          </a>
+        </nav>
+
+        <div class="sidebar-footer">
+          <a th:href="@{/admin}" class="btn-back">
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+            Voltar ao Painel
+          </a>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="topbar">
+          <div class="topbar-title">
+            <span class="eyebrow">MEDVITA · Administração</span>
+            <h1>Indicadores</h1>
+            <p>Acompanhe os atendimentos do período e a ocupação atual do hospital.</p>
+          </div>
+
+          
+        </div>
+
+        <div class="content">
+          <div id="mensagem" class="alert" role="alert" hidden></div>
+          <div class="card">
+            <div class="card-header"><div><h2>Período dos atendimentos</h2><p>As datas inicial e final estão incluídas.</p></div></div>
+            <form id="form-periodo">
+              <div class="form-grid">
+                <div class="form-group"><label for="data-inicio">Data inicial</label><input type="date" id="data-inicio" required /></div>
+                <div class="form-group"><label for="data-fim">Data final</label><input type="date" id="data-fim" required /></div>
+              </div>
+              <div class="form-actions"><button type="submit" class="btn">Atualizar indicadores</button></div>
+            </form>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-card"><span class="stat-label">Consultas realizadas</span><div class="stat-value" id="consultas-realizadas">--</div><p class="stat-hint">Rotina e especializadas concluídas no período.</p></div>
+            <div class="stat-card"><span class="stat-label">Quartos disponíveis</span><div class="stat-value" id="quartos-disponiveis">--</div><p class="stat-hint">Quartos com ao menos um leito livre agora.</p></div>
+            <div class="stat-card"><span class="stat-label">Quartos ocupados</span><div class="stat-value" id="quartos-ocupados">--</div><p class="stat-hint">Quartos sem vagas agora.</p></div>
+          </div>
+          <p id="resumo-leitos" class="muted"></p>
+          <div class="card">
+            <div class="card-header"><div><h2>Atendimentos por modalidade</h2><p>Todas as situações no período selecionado.</p></div></div>
+            <div class="table-wrapper"><table class="table">
+              <thead><tr><th>Modalidade</th><th>Quantidade</th></tr></thead>
+              <tbody id="tabela-modalidades"><tr><td colspan="2" class="muted">Carregando...</td></tr></tbody>
+            </table></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div><h2>Atendimentos por profissional</h2><p>Ordenados pela quantidade de atendimentos no período.</p></div></div>
+            <div class="table-wrapper"><table class="table">
+              <thead><tr><th>Profissional</th><th>Área de atuação</th><th>Quantidade</th></tr></thead>
+              <tbody id="tabela-profissionais"><tr><td colspan="3" class="muted">Carregando...</td></tr></tbody>
+            </table></div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script th:src="@{/js/api.js}"></script>
+    <script>
+      const mensagem = document.getElementById("mensagem");
+      const dataInicio = document.getElementById("data-inicio");
+      const dataFim = document.getElementById("data-fim");
+      const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().substring(0, 10);
+      dataInicio.value = hoje.substring(0, 8) + "01";
+      dataFim.value = hoje;
+
+      async function carregarIndicadores() {
+        const parametros = new URLSearchParams({ dataInicio: dataInicio.value, dataFim: dataFim.value });
+        mensagem.hidden = true;
+        try {
+          const dados = await api.get("/indicadores?" + parametros);
+          document.getElementById("consultas-realizadas").textContent = dados.consultasRealizadas;
+          document.getElementById("quartos-disponiveis").textContent = dados.quartos.quartosDisponiveis;
+          document.getElementById("quartos-ocupados").textContent = dados.quartos.quartosOcupados;
+          document.getElementById("resumo-leitos").textContent =
+            `${dados.quartos.totalQuartos} quartos · ${dados.quartos.leitosOcupados} de ${dados.quartos.leitosTotais} leitos ocupados agora.`;
+          document.getElementById("tabela-modalidades").innerHTML = Object.entries(dados.atendimentosPorModalidade)
+            .map(([nome, quantidade]) => `<tr><td>${api.escapar(nome)}</td><td>${api.escapar(quantidade)}</td></tr>`).join("");
+          document.getElementById("tabela-profissionais").innerHTML = dados.atendimentosPorProfissional
+            .map((profissional) => `<tr><td>${api.escapar(profissional.nome)}</td><td>${api.escapar(profissional.areaAtuacao)}</td><td>${api.escapar(profissional.quantidade)}</td></tr>`).join("")
+            || '<tr><td colspan="3" class="muted">Nenhum atendimento com profissional neste período.</td></tr>';
+        } catch (erro) {
+          ["consultas-realizadas", "quartos-disponiveis", "quartos-ocupados"].forEach((id) => document.getElementById(id).textContent = "--");
+          document.getElementById("resumo-leitos").textContent = "";
+          document.getElementById("tabela-modalidades").innerHTML = '<tr><td colspan="2" class="muted">Não foi possível carregar os indicadores.</td></tr>';
+          document.getElementById("tabela-profissionais").innerHTML = '<tr><td colspan="3" class="muted">Não foi possível carregar os indicadores.</td></tr>';
+          api.mostrarMensagem(mensagem, erro.message, "erro");
+        }
+      }
+      document.getElementById("form-periodo").addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        carregarIndicadores();
+      });
+      carregarIndicadores();
+    </script>
+  </body>
+</html>

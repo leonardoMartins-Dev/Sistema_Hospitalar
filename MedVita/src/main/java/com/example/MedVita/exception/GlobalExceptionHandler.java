@@ -21,6 +21,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 
 /**
+ * STATUS: IMPLEMENTADO.
+ * SPRINT 3: conflitos de agenda e lotação retornam 409; incompatibilidade retorna 422.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * TRATAMENTO CENTRAL DE ERROS DOS CONTROLLERS.
  *
  * Com @ControllerAdvice, qualquer exceção que "escapar" de um método de
@@ -38,7 +42,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * "Ocorreu um erro inesperado" e não haveria como descobrir a causa.
  *
  * =========================================================
- * A CRIAR (Sprint 2, responsável: Leonardo Martins)
+ * IMPLEMENTADO (Sprint 2, responsável: Leonardo Martins)
  * =========================================================
  * Um método @ExceptionHandler para cada caso, no mesmo formato dos de cima
  * (Map com "timestamp" e "message"):
@@ -107,6 +111,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Object> handleAcessoNegado(AccessDeniedException ex) {
         return resposta(HttpStatus.FORBIDDEN, "Você não tem permissão para esta ação.");
+    }
+
+    @ExceptionHandler(AtendimentoIndisponivelException.class)
+    public ResponseEntity<Object> tratarAtendimentoIndisponivel(AtendimentoIndisponivelException ex) {
+        return resposta(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(ProfissionalIncompativelException.class)
+    public ResponseEntity<Object> tratarProfissionalIncompativel(ProfissionalIncompativelException ex) {
+        return resposta(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+    }
+
+    @ExceptionHandler(QuartoSemVagasException.class)
+    public ResponseEntity<Object> tratarQuartoSemVagas(QuartoSemVagasException ex) {
+        return resposta(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     private ResponseEntity<Object> resposta(HttpStatus status, String mensagem) {

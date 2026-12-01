@@ -14,6 +14,9 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
 /*
+ * SPRINT 3: Documentação da exceção específica de incompatibilidade atualizada.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * CONSULTA ESPECIALIZADA  (subclasse de Consulta)
  * =========================================================
@@ -52,7 +55,7 @@ import jakarta.persistence.Enumerated;
  *         profissional.verificarSePodeRealizar(ESPECIALIZADA, especialidade).
  *         O MedicoEspecialista só aceita se a especialidade dele for a mesma;
  *         clínico e cirurgião recusam. Ex.: ortopedista numa consulta de
- *         cardiologia -> RegraNegocioException.
+ *         cardiologia -> ProfissionalIncompativelException.
  *
  *   copiar() -> new ConsultaEspecializada(getPaciente(), getProfissional(), null, null,
  *                                         getMotivo(), especialidade)
