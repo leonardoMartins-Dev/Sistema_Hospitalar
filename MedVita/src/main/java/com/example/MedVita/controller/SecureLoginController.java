@@ -1,3 +1,9 @@
+/*
+ * STATUS: IMPLEMENTADO.
+ * SPRINT 3: Rota da página administrativa de indicadores; fluxos de acesso preservados.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
+ */
 package com.example.MedVita.controller;
 
 import java.time.LocalDate;
@@ -148,6 +154,11 @@ public class SecureLoginController {
         // =========================================================
         // PÁGINAS DO ADMINISTRADOR
         // =========================================================
+
+        @GetMapping("/admin/indicadores")
+        public String adminIndicadores() {
+                return "admin/indicadores";
+        }
 
         @GetMapping("/admin/medicos")
         public String adminMedicos() {

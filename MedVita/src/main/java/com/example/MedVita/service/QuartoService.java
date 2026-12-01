@@ -4,6 +4,8 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
+import com.example.MedVita.criterio.CriteriosQuarto;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +17,9 @@ import com.example.MedVita.models.enums.TipoQuarto;
 import com.example.MedVita.repository.QuartoRepository;
 
 /*
+ * SPRINT 3: Listagem por Predicate e composição de tipo, disponíveis ou ocupados.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * SERVIÇO DE QUARTOS
  * =========================================================
@@ -31,10 +36,11 @@ import com.example.MedVita.repository.QuartoRepository;
  *       - a ocupação começa em 0 (ignore o que vier no JSON)
  *       - save
  *   List<Quarto> listar(TipoQuarto tipo, Boolean disponivel)
- *       - tipo informado -> findByTipoOrderByAndarAscNumeroAsc(tipo)
- *       - senão          -> findAllByOrderByAndarAscNumeroAsc()
- *       - disponivel = true -> filtra por quarto.temVaga()
- *   List<Quarto> listarDisponiveis()   -> repository.buscarDisponiveis() (RN4)
+ *       - compõe CriteriosQuarto.doTipo com disponíveis ou ocupados
+ *       - disponivel null não restringe; false retorna somente os sem vaga
+ *   List<Quarto> listar(Predicate<Quarto> criterio)
+ *       - filtra findAllByOrderByAndarAscNumeroAsc() pelo comportamento recebido
+ *   List<Quarto> listarDisponiveis()   -> listar(CriteriosQuarto.disponiveis()) (RN4)
  *   Quarto buscarPorId(Long id)        -> RecursoNaoEncontradoException
  *   List<Map<String, String>> listarTipos()
  *       -> [{"valor": "UTI", "nome": "UTI"}, ...] para o select ("valor" vai de volta
@@ -68,19 +74,21 @@ public class QuartoService {
         return quartoRepository.save(quarto);
     }
 
-    public List<Quarto> listar(TipoQuarto tipo, Boolean disponivel) {
-        List<Quarto> quartos = tipo != null
-                ? quartoRepository.findByTipoOrderByAndarAscNumeroAsc(tipo)
-                : quartoRepository.findAllByOrderByAndarAscNumeroAsc();
-        if (Boolean.TRUE.equals(disponivel)) {
-            return quartos.stream().filter(Quarto::temVaga).toList();
-        }
-        return quartos;
+    public List<Quarto> listar(Predicate<Quarto> criterio) {
+        return quartoRepository.findAllByOrderByAndarAscNumeroAsc().stream().filter(criterio).toList();
     }
 
-    // RN4: só quartos com vaga podem receber internação
+    public List<Quarto> listar(TipoQuarto tipo, Boolean disponivel) {
+        Predicate<Quarto> criterio = CriteriosQuarto.doTipo(tipo);
+        if (disponivel != null) {
+            criterio = criterio.and(disponivel ? CriteriosQuarto.disponiveis() : CriteriosQuarto.ocupados());
+        }
+        return listar(criterio);
+    }
+
+    // RN4: só quartos com vaga podem receber internação.
     public List<Quarto> listarDisponiveis() {
-        return quartoRepository.buscarDisponiveis();
+        return listar(CriteriosQuarto.disponiveis());
     }
 
     public Quarto buscarPorId(Long id) {

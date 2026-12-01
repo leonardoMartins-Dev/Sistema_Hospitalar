@@ -1,6 +1,6 @@
 package com.example.MedVita.models;
 
-import com.example.MedVita.exception.RegraNegocioException;
+import com.example.MedVita.exception.ProfissionalIncompativelException;
 import com.example.MedVita.models.enums.CategoriaProfissional;
 import com.example.MedVita.models.enums.Especialidade;
 import com.example.MedVita.models.enums.TipoAtendimento;
@@ -69,7 +69,7 @@ public abstract class ProfissionalSaude{
     // de médico é": quem decide é o podeRealizar() de cada subclasse..
     public void verificarSePodeRealizar(TipoAtendimento tipo, Especialidade especialidade) {
         if (!podeRealizar(tipo, especialidade)) {
-            throw new RegraNegocioException(nome + " (" + getAreaAtuacao()
+            throw new ProfissionalIncompativelException(nome + " (" + getAreaAtuacao()
                     + ") não pode realizar " + tipo.getDescricao());
         }
     }
@@ -87,6 +87,9 @@ public abstract class ProfissionalSaude{
 }
 
 /*
+ * SPRINT 3: Recusas de podeRealizar lançam ProfissionalIncompativelException.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * PROFISSIONAL DA SAÚDE  (classe ABSTRATA, topo da herança)
  * =========================================================
@@ -175,7 +178,7 @@ public abstract class ProfissionalSaude{
  *
  * MÉTODO CONCRETO (escrito uma vez aqui, vale para as três subclasses)
  *   void verificarSePodeRealizar(TipoAtendimento tipo, Especialidade especialidade)
- *       if (!podeRealizar(tipo, especialidade)) lança RegraNegocioException com
+ *       if (!podeRealizar(tipo, especialidade)) lança ProfissionalIncompativelException com
  *       uma mensagem como "Ana Souza (Ortopedia) não pode realizar Consulta
  *       especializada". Use getAreaAtuacao() e tipo.getDescricao().
  *       Quem chama: Atendimento.verificarProfissional(). Repare que aqui não

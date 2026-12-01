@@ -3,6 +3,10 @@ package com.example.MedVita.service;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Comparator;
+import java.util.function.Predicate;
+import com.example.MedVita.criterio.CriteriosAtendimento;
+import com.example.MedVita.criterio.OrdemAtendimento;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
@@ -27,6 +31,9 @@ import com.example.MedVita.repository.PacienteRepository;
 import com.example.MedVita.repository.ProfissionalSaudeRepository;
 
 /*
+ * SPRINT 3: Agenda compartilhada na criação, reagendamento e disponibilidade; pesquisa funcional.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * SERVIÇO DE CONSULTAS
  * =========================================================
@@ -41,7 +48,7 @@ import com.example.MedVita.repository.ProfissionalSaudeRepository;
  * O que é só de emergência ou cirurgia fica no EmergenciaCirurgiaService
  * (Leonardo Gonzaga), em outro arquivo.
  *
- * USA (só repositórios, para não depender do service de ninguém)
+ * USA (repositórios e AgendaService para as regras compartilhadas)
  *   AtendimentoRepository          (desta parte)
  *   ConsultaRepository              (consultas)
  *   ConsultaRotinaRepository        (consultas de rotina)
@@ -64,13 +71,9 @@ import com.example.MedVita.repository.ProfissionalSaudeRepository;
  *          outro tipo    -> RegraNegocioException("Emergência e cirurgia usam
  *                           /consultas/emergencias e /consultas/cirurgias")
  *     3. consulta.validar()   (a modalidade confere as próprias regras)
- *     4. horarioOcupado(...) -> RegraNegocioException("O profissional já tem
- *        atendimento neste horário")   (RN3)
+ *     4. agendaService.verificarDisponibilidade(consulta): profissional e paciente
+ *        não podem ter intervalos sobrepostos (AtendimentoIndisponivelException).
  *     5. return atendimentoRepository.save(consulta)
- *
- *   private boolean horarioOcupado(Long profissionalId, LocalDate data, LocalTime horario)
- *       atendimentoRepository.findByProfissionalIdAndDataAndHorario(...)
- *           .stream().anyMatch(Atendimento::ocupaAgenda)
  *
  * =========================================================
  * FLUXOS GENÉRICOS (valem para as 4 modalidades; nenhum if por tipo)
@@ -112,19 +115,20 @@ import com.example.MedVita.repository.ProfissionalSaudeRepository;
  *          - especialidade null (consulta de rotina): profissionalSaudeRepository.findAll()
  *            filtrado por p.getCategoria() == CLINICO_GERAL
  *          - senão: profissionalSaudeRepository.buscarEspecialistas(especialidade)
- *          - tira quem está com horarioOcupado(p.getId(), data, horario)
+ *          - tira quem não está livre pelos 30 minutos da consulta (AgendaService)
  *          Fica aqui (e não em profissionais) porque quem conhece a agenda são
  *          os atendimentos.
  *
  * CONCORRÊNCIA
- * Se dois pedidos passarem juntos pela RN3, o índice único do banco recusa o
- * segundo com DataIntegrityViolationException. O GlobalExceptionHandler
- * transforma isso em 409 com uma mensagem amigável.
+ * O índice único preservado recusa inícios idênticos do mesmo profissional.
+ * Sobreposições com inícios diferentes são verificadas pelo AgendaService;
+ * o índice não garante exclusão de todos os intervalos em pedidos concorrentes.
  */
 
 @Service
 public class ConsultaService {
 
+    private final AgendaService agendaService;
     private final AtendimentoRepository atendimentoRepository;
     private final ConsultaRepository consultaRepository;
     private final ConsultaRotinaRepository consultaRotinaRepository;
@@ -135,7 +139,8 @@ public class ConsultaService {
             ConsultaRepository consultaRepository,
             ConsultaRotinaRepository consultaRotinaRepository,
             PacienteRepository pacienteRepository,
-            ProfissionalSaudeRepository profissionalSaudeRepository) {
+            ProfissionalSaudeRepository profissionalSaudeRepository, AgendaService agendaService) {
+        this.agendaService = agendaService;
         this.atendimentoRepository = atendimentoRepository;
         this.consultaRepository = consultaRepository;
         this.consultaRotinaRepository = consultaRotinaRepository;
@@ -166,7 +171,7 @@ public class ConsultaService {
         }
 
         consulta.validar();
-        verificarHorarioLivre(profissional.getId(), req.data(), req.horario());
+        agendaService.verificarDisponibilidade(consulta);
         return atendimentoRepository.save(consulta);
     }
 
@@ -209,7 +214,7 @@ public class ConsultaService {
     public Consulta reagendar(Long id, LocalDate data, LocalTime horario) {
         Consulta nova = buscarConsulta(id).reagendar(data, horario);
         nova.validar();
-        verificarHorarioLivre(nova.getProfissional().getId(), data, horario);
+        agendaService.verificarDisponibilidade(nova);
         return atendimentoRepository.save(nova);
     }
 
@@ -227,14 +232,16 @@ public class ConsultaService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Atendimento " + id + " não encontrado"));
     }
 
+    public List<Atendimento> pesquisar(Predicate<Atendimento> criterio, Comparator<Atendimento> ordem) {
+        return atendimentoRepository.findAll().stream().filter(criterio).sorted(ordem).toList();
+    }
+
     public List<Atendimento> listar(TipoAtendimento tipo) {
-        return atendimentoRepository.findAll().stream()
-                .filter(a -> tipo == null || a.getTipo() == tipo)
-                .toList();
+        return pesquisar(CriteriosAtendimento.daModalidade(tipo), OrdemAtendimento.DATA_DESC.comparador());
     }
 
     public List<Atendimento> listarDoPaciente(Long pacienteId) {
-        return atendimentoRepository.findByPacienteIdOrderByDataDescHorarioDesc(pacienteId);
+        return pesquisar(CriteriosAtendimento.doPaciente(pacienteId), OrdemAtendimento.DATA_DESC.comparador());
     }
 
     public List<Atendimento> agendaDoProfissional(Long profissionalId, LocalDate data) {
@@ -252,7 +259,7 @@ public class ConsultaService {
         if (data == null || horario == null) {
             return candidatos.toList();
         }
-        return candidatos.filter(p -> !horarioOcupado(p.getId(), data, horario)).toList();
+        return candidatos.filter(p -> agendaService.profissionalLivre(p.getId(), data, horario, Consulta.DURACAO_MINUTOS)).toList();
     }
 
     public boolean pertenceAoPaciente(Atendimento atendimento, String email) {
@@ -278,18 +285,6 @@ public class ConsultaService {
                     }
                     return new RegraNegocioException("Só consultas de rotina podem ter encaminhamento");
                 });
-    }
-
-    private void verificarHorarioLivre(Long profissionalId, LocalDate data, LocalTime horario) {
-        if (horarioOcupado(profissionalId, data, horario)) {
-            throw new RegraNegocioException("O profissional já tem atendimento neste horário");
-        }
-    }
-
-    private boolean horarioOcupado(Long profissionalId, LocalDate data, LocalTime horario) {
-        return atendimentoRepository.findByProfissionalIdAndDataAndHorario(profissionalId, data, horario)
-                .stream()
-                .anyMatch(Atendimento::ocupaAgenda);
     }
 
     private Paciente buscarPaciente(Long id) {

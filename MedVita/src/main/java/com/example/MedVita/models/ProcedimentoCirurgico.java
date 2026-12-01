@@ -8,6 +8,7 @@ import com.example.MedVita.exception.RegraNegocioException;
 import com.example.MedVita.models.enums.StatusProcedimento;
 import com.example.MedVita.models.enums.TipoAtendimento;
 import com.example.MedVita.models.enums.TipoCirurgia;
+import com.example.MedVita.models.enums.SalaCirurgica;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
@@ -16,6 +17,9 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
 /*
+ * SPRINT 3: Sala obrigatória e duração persistida entre 15 e 720 minutos.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * PROCEDIMENTO CIRÚRGICO  (subclasse de Atendimento)
  * =========================================================
@@ -76,6 +80,13 @@ public class ProcedimentoCirurgico extends Atendimento {
     @Column(name = "status")
     private StatusProcedimento status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sala_cirurgica")
+    private SalaCirurgica sala;
+
+    @Column(name = "duracao_minutos")
+    private int duracaoMinutos;
+
     //CONSTRUTORES
 
     protected ProcedimentoCirurgico() {
@@ -85,13 +96,15 @@ public class ProcedimentoCirurgico extends Atendimento {
     public ProcedimentoCirurgico(Paciente paciente, ProfissionalSaude cirurgiao,
             LocalDate dataPrevista, LocalTime horarioPrevisto,
             String descricaoProcedimento, TipoCirurgia tipoCirurgia,
-            String observacoesPreOperatorias) {
+            String observacoesPreOperatorias, SalaCirurgica sala, int duracaoMinutos) {
         // a descrição do procedimento também vai como "motivo" do atendimento
         super(paciente, cirurgiao, dataPrevista, horarioPrevisto, descricaoProcedimento);
         this.descricaoProcedimento = descricaoProcedimento;
         this.tipoCirurgia = tipoCirurgia;
         this.observacoesPreOperatorias = observacoesPreOperatorias;
         this.status = StatusProcedimento.AGENDADO;
+        this.sala = sala;
+        this.duracaoMinutos = duracaoMinutos;
     }
 
     //TIPO DO ATENDIMENTO (sai no JSON como "tipo")
@@ -108,6 +121,12 @@ public class ProcedimentoCirurgico extends Atendimento {
         }
         if (tipoCirurgia == null) {
             throw new RegraNegocioException("Informe o tipo de cirurgia");
+        }
+        if (sala == null) {
+            throw new RegraNegocioException("Informe a sala cirúrgica");
+        }
+        if (duracaoMinutos < 15 || duracaoMinutos > 720) {
+            throw new RegraNegocioException("A duração da cirurgia deve ser de 15 a 720 minutos");
         }
         verificarDataFutura();
         verificarProfissional(); // só o Cirurgiao aceita
@@ -156,6 +175,11 @@ public class ProcedimentoCirurgico extends Atendimento {
         }
         status = novo;
     }
+
+    @Override
+    public int getDuracaoMinutos() { return duracaoMinutos; }
+
+    public SalaCirurgica getSala() { return sala; }
 
     //GETTERS
 

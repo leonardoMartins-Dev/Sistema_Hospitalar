@@ -19,7 +19,7 @@ O médico acompanha as consultas do dia, os pacientes internados e a disponibili
 ![Área Médica](IMAGENS/medico.png)
 
 ### Administração
-O administrador vê um resumo do hospital e gerencia o quadro de médicos.
+O administrador vê um resumo do hospital, gerencia o quadro de médicos e acompanha os indicadores (consultas realizadas no período, atendimentos por modalidade e por profissional, quartos disponíveis e ocupados).
 
 ![Administração](IMAGENS/admin.png)
 
@@ -199,6 +199,7 @@ Sistema_Hospitalar/
         │   │   ├── application/   # classe principal (TelaLoginApplication)
         │   │   ├── config/        # Spring Security e reCAPTCHA
         │   │   ├── controller/    # páginas (SecureLoginController) e API REST de cada model
+        │   │   ├── criterio/      # filtros (Predicate) e ordenações (Comparator) reutilizáveis
         │   │   ├── dto/           # corpos dos pedidos da API (ConsultaRequest, ProfissionalRequest...)
         │   │   ├── exception/     # exceções do sistema e tratamento de erros
         │   │   ├── models/        # Paciente, ProfissionalSaude (+3 categorias), Atendimento (+4 modalidades),
@@ -209,7 +210,7 @@ Sistema_Hospitalar/
         │   └── resources/
         │       ├── static/        # CSS, imagens e js/api.js (chamadas da API pelas telas)
         │       └── templates/     # páginas HTML (login, paciente, medico, admin)
-        └── test/                  # testes dos services (adiados: por enquanto só a documentação)
+        └── test/                  # testes unitários (JUnit 5 + Mockito) das regras de negócio
 ```
 
 Cada classe começa com um comentário que explica o que ela faz, quais regras de negócio do enunciado cobre, quais telas a usam e quem é o responsável (linhas `STATUS` e `RESPONSÁVEL`).
@@ -229,3 +230,38 @@ Os documentos do trabalho ficam em `DOCUMENTOS/`, cada tipo na sua própria past
 - **Telas ligadas na API:** todas as páginas do paciente, do médico e do admin, inclusive os painéis iniciais. Cada perfil só abre as próprias páginas.
 
 A divisão de tarefas e a lista completa de endpoints estão em [`DOCUMENTOS/Sprint2/DivisaoTarefas.md`](DOCUMENTOS/Sprint2/DivisaoTarefas.md).
+
+## Sprint 3
+
+- **Exceções personalizadas** (todas filhas de `RegraNegocioException`):
+  - `AtendimentoIndisponivelException` (HTTP 409): profissional, paciente ou sala cirúrgica já ocupados no período.
+  - `ProfissionalIncompativelException` (HTTP 422): especialista de outra área numa consulta especializada, ou médico que não é cirurgião num procedimento cirúrgico. Sai do `verificarSePodeRealizar()` do `ProfissionalSaude`, então vale para todas as modalidades.
+  - `QuartoSemVagasException` (HTTP 409): internação num quarto lotado.
+- **Disponibilidade por sobreposição de horários** (`AgendaService`): cada modalidade informa a própria duração (`getDuracaoMinutos()`: consulta = 30 min, cirurgia = a duração informada, emergência não ocupa agenda). Dois atendimentos conflitam quando os intervalos se sobrepõem (14:00 e 14:15 conflitam; 14:00 e 14:30 não). Vale para o profissional, para o paciente e para a sala cirúrgica.
+- **Salas cirúrgicas:** enum `SalaCirurgica` (Sala 1 a 4). Toda cirurgia tem sala e duração (de 15 a 720 minutos), e a sala não pode ser reservada duas vezes no mesmo período.
+- **Internações:** um paciente por vez, quarto lotado não recebe paciente, a alta libera o leito e o histórico guarda a entrada, a saída e o quarto.
+- **Consultas e filtros com interfaces funcionais** (pacote `criterio`):
+  - `CriteriosAtendimento` e `CriteriosQuarto` devolvem `Predicate`s que se combinam com `.and()`.
+  - `OrdemAtendimento` e `OrdemEmergencia` guardam um `Comparator` em cada opção.
+  - Um único método `pesquisar(Predicate, Comparator)` atende todas as combinações, sem um método para cada filtro.
+  - `GET /consultas?pacienteId=&profissionalId=&tipo=&status=&dataInicio=&dataFim=&ordem=`
+  - `GET /quartos?disponivel=true`
+  - `GET /consultas/emergencias?ordem=PRIORIDADE|CHEGADA`
+- **Indicadores** (`GET /indicadores?dataInicio=&dataFim=`, só para o admin, e a tela `admin/indicadores`): consultas realizadas no período, atendimentos por modalidade, atendimentos por profissional e quartos disponíveis/ocupados. O `IndicadorService` calcula tudo com funções genéricas que recebem `Predicate`, `Function` e `ToLongFunction`.
+- **Telas:**
+  - pesquisa de atendimentos com filtros em `medico/consultas`;
+  - sala e duração em `medico/cirurgias`;
+  - filtro de disponíveis/ocupados em `medico/quartos`;
+  - ordenação da fila em `medico/emergencias`;
+  - nova página de indicadores do admin.
+
+### Testes unitários
+
+Os testes usam JUnit 5 e Mockito, sem banco de dados. Eles cobrem a compatibilidade entre profissional e modalidade, a disponibilidade do profissional, os atendimentos simultâneos do paciente, a sala cirúrgica, as vagas e a capacidade dos quartos, a alta, as internações simultâneas, os filtros, os indicadores e o lançamento de cada exceção personalizada. Cada teste verifica o caso de sucesso e o caso que deve ser impedido.
+
+```bash
+cd MedVita
+mvn test -Dtest='*Test' -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+O padrão `*Test` deixa de fora o `TelaLoginApplicationTests`, que sobe o sistema inteiro e precisa de um banco configurado no `.env`.

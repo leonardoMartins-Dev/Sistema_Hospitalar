@@ -3,6 +3,7 @@ package com.example.MedVita.models;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import com.example.MedVita.exception.RegraNegocioException;
 import com.example.MedVita.models.enums.Especialidade;
@@ -20,6 +21,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /*
+ * SPRINT 3: Duração e situação polimórficas; comparação de intervalos de atendimento.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * ATENDIMENTO  (classe ABSTRATA, topo da herança dos atendimentos)
  * =========================================================
@@ -131,8 +135,9 @@ import jakarta.persistence.Table;
  *   if/switch por tipo nesses fluxos: é isso que o professor vai procurar
  *   como polimorfismo.
  *
- * Os models lançam RegraNegocioException (pacote exception) quando uma regra
- * é quebrada. O GlobalExceptionHandler transforma em HTTP 400.
+ * Os models lançam RegraNegocioException ou suas subclasses quando uma regra
+ * é quebrada. GlobalExceptionHandler retorna 400 para regras gerais, 422 para
+ * incompatibilidade e 409 para indisponibilidade de agenda ou quarto lotado.
  *
  * TELAS: paciente/agendar-consulta, paciente/consultas, medico/consultas,
  *        medico/emergencias, medico/cirurgias, paciente/historico
@@ -200,6 +205,27 @@ public abstract class Atendimento {
         if (LocalDateTime.of(data, horario).isBefore(LocalDateTime.now())) {
             throw new RegraNegocioException("A data e o horário não podem estar no passado");
         }
+    }
+
+    public abstract int getDuracaoMinutos();
+    public abstract Enum<?> getStatus();
+
+    @JsonIgnore
+    public LocalDateTime getInicio() {
+        return LocalDateTime.of(data, horario);
+    }
+
+    @JsonIgnore
+    public LocalDateTime getFim() {
+        return getInicio().plusMinutes(getDuracaoMinutos());
+    }
+
+    // Intervalos semiabertos: terminar quando o outro começa não é conflito.
+    public boolean conflitaCom(Atendimento outro) {
+        return ocupaAgenda() && outro.ocupaAgenda()
+                && (id == null || !id.equals(outro.getId()))
+                && getInicio().isBefore(outro.getFim())
+                && outro.getInicio().isBefore(getFim());
     }
 
     public abstract TipoAtendimento getTipo();

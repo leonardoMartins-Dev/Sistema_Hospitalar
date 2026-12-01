@@ -1,6 +1,6 @@
 package com.example.MedVita.service;
 
-import java.util.Comparator;
+import com.example.MedVita.criterio.OrdemEmergencia;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -22,6 +22,9 @@ import com.example.MedVita.repository.ProcedimentoCirurgicoRepository;
 import com.example.MedVita.repository.ProfissionalSaudeRepository;
 
 /*
+ * SPRINT 3: Ordenação funcional da fila; agendamento reserva duração, profissional, paciente e sala.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * SERVIÇO DE EMERGÊNCIAS E PROCEDIMENTOS CIRÚRGICOS
  * =========================================================
@@ -37,7 +40,7 @@ import com.example.MedVita.repository.ProfissionalSaudeRepository;
  * chamando os métodos que AtendimentoEmergencia e ProcedimentoCirurgico
  * sobrescrevem. Assim este arquivo e o ConsultaService não se misturam.
  *
- * USA (só repositórios)
+ * USA (repositórios e AgendaService)
  *   AtendimentoEmergenciaRepository, ProcedimentoCirurgicoRepository  (desta parte)
  *   PacienteRepository           (já existe) -> findById
  *   ProfissionalSaudeRepository  (Leonardo Martins) -> findById
@@ -45,19 +48,14 @@ import com.example.MedVita.repository.ProfissionalSaudeRepository;
  * MÉTODOS
  *   registrarEmergencia(req)             cria a emergência, ainda sem médico
  *   assumirEmergencia(id, profissional)  o médico assume e o atendimento começa
- *   filaEmergencia(status)               CRITICA primeiro, depois por chegada
- *   agendarCirurgia(req)                 valida, confere a RN3 e salva
+ *   filaEmergencia(status, ordem)        prioridade com desempate por chegada, ou chegada
+ *   agendarCirurgia(req)                 valida e confere profissional, paciente e sala
  *   listarProcedimentosDoCirurgiao(id)   só para quem é cirurgião
  */
 @Service
 public class EmergenciaCirurgiaService {
 
-    // CRITICA primeiro; empate: quem chegou antes
-    private static final Comparator<AtendimentoEmergencia> ORDEM_DA_FILA =
-            Comparator.comparing(AtendimentoEmergencia::getPrioridade).reversed()
-                    .thenComparing(AtendimentoEmergencia::getData)
-                    .thenComparing(AtendimentoEmergencia::getHorario);
-
+    private final AgendaService agendaService;
     private final AtendimentoEmergenciaRepository emergenciaRepository;
     private final ProcedimentoCirurgicoRepository procedimentoRepository;
     private final PacienteRepository pacienteRepository;
@@ -67,7 +65,8 @@ public class EmergenciaCirurgiaService {
             AtendimentoEmergenciaRepository emergenciaRepository,
             ProcedimentoCirurgicoRepository procedimentoRepository,
             PacienteRepository pacienteRepository,
-            ProfissionalSaudeRepository profissionalSaudeRepository) {
+            ProfissionalSaudeRepository profissionalSaudeRepository, AgendaService agendaService) {
+        this.agendaService = agendaService;
         this.emergenciaRepository = emergenciaRepository;
         this.procedimentoRepository = procedimentoRepository;
         this.pacienteRepository = pacienteRepository;
@@ -107,12 +106,16 @@ public class EmergenciaCirurgiaService {
 
     //FILA ORDENADA POR PRIORIDADE (SEM STATUS = QUEM AINDA AGUARDA)
     public List<AtendimentoEmergencia> filaEmergencia(StatusEmergencia status) {
+        return filaEmergencia(status, OrdemEmergencia.PRIORIDADE);
+    }
+
+    public List<AtendimentoEmergencia> filaEmergencia(StatusEmergencia status, OrdemEmergencia ordem) {
         if (status == null) {
             status = StatusEmergencia.AGUARDANDO_AVALIACAO;
         }
 
         return emergenciaRepository.findByStatus(status).stream()
-                .sorted(ORDEM_DA_FILA)
+                .sorted((ordem == null ? OrdemEmergencia.PRIORIDADE : ordem).comparador())
                 .toList();
     }
 
@@ -126,23 +129,19 @@ public class EmergenciaCirurgiaService {
         Paciente paciente = buscarPaciente(req.pacienteId());
         ProfissionalSaude cirurgiao = buscarProfissional(req.cirurgiaoId());
 
+        if (req.duracaoMinutos() == null) {
+            throw new RegraNegocioException("Informe a duração da cirurgia");
+        }
         ProcedimentoCirurgico procedimento = new ProcedimentoCirurgico(
                 paciente, cirurgiao, req.data(), req.horario(),
                 req.descricaoProcedimento(), req.tipoCirurgia(),
-                req.observacoesPreOperatorias());
+                req.observacoesPreOperatorias(), req.sala(), req.duracaoMinutos());
 
         // só aceita Cirurgiao, data futura e campos obrigatórios
         procedimento.validar();
 
-        // REGRA 3: o cirurgião não pode ter dois procedimentos no mesmo horário
-        boolean horarioOcupado = procedimentoRepository
-                .findByProfissionalIdAndDataAndHorario(cirurgiao.getId(), req.data(), req.horario())
-                .stream()
-                .anyMatch(ProcedimentoCirurgico::ocupaAgenda);
-
-        if (horarioOcupado) {
-            throw new RegraNegocioException("O cirurgião já tem procedimento neste horário");
-        }
+        agendaService.verificarDisponibilidade(procedimento);
+        agendaService.verificarSalaLivre(procedimento);
 
         return procedimentoRepository.save(procedimento);
     }

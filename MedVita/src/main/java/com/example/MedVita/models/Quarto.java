@@ -1,6 +1,7 @@
 package com.example.MedVita.models;
 
 import com.example.MedVita.exception.RegraNegocioException;
+import com.example.MedVita.exception.QuartoSemVagasException;
 import com.example.MedVita.models.enums.TipoQuarto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -14,6 +15,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
 /*
+ * SPRINT 3: Lotação lança QuartoSemVagasException sem alterar a ocupação.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * QUARTO
  * =========================================================
@@ -65,7 +69,7 @@ import jakarta.persistence.Table;
  *   String getSituacao()   -> "Disponível" se temVaga(), senão "Ocupado"
  *                             (calculada, não é gravada no banco)
  *
- *   ocupar()    sem vaga -> RegraNegocioException("Quarto 305 está lotado")  (RN4 e RN5)
+ *   ocupar()    sem vaga -> QuartoSemVagasException("Quarto 305 está lotado")  (RN4 e RN5)
  *               senão ocupacaoAtual++
  *   liberar()   se ocupacaoAtual == 0 -> RegraNegocioException (seria um erro de dados)
  *               senão ocupacaoAtual--
@@ -148,7 +152,7 @@ public class Quarto {
     // OCUPA UM LEITO (RN4 e RN5). Quem chama: InternacaoService.internar
     public void ocupar() {
         if (!temVaga()) {
-            throw new RegraNegocioException("Quarto " + numero + " está lotado");
+            throw new QuartoSemVagasException("Quarto " + numero + " está lotado");
         }
         ocupacaoAtual++;
     }

@@ -50,7 +50,8 @@ import com.example.MedVita.service.PacienteService;
  * QUEM PODE: internar e dar alta, só MEDICO (@PreAuthorize).
  *
  * ERROS
- *   quarto lotado, paciente já internado, datas inválidas -> 400
+ *   quarto lotado (QuartoSemVagasException)               -> 409  (Sprint 3)
+ *   paciente já internado, datas inválidas                -> 400
  *   paciente, profissional ou quarto inexistente          -> 404
  *
  * USA: InternacaoService, PacienteService (paciente logado)

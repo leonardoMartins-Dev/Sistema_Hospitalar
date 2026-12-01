@@ -9,6 +9,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.example.MedVita.models.Atendimento;
 
 /*
+ * SPRINT 3: Busca candidatos em janela de datas para conflitos por sobreposição.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * REPOSITÓRIO DE ATENDIMENTOS  (antigo ConsultaRepository)
  * =========================================================
@@ -36,9 +39,11 @@ import com.example.MedVita.models.Atendimento;
  *
  *   List<Atendimento> findByProfissionalIdAndDataAndHorario(Long profissionalId,
  *                                                           LocalDate data, LocalTime horario)
- *       -> REGRA 3: o service pega o que existe naquele horário e confere com
- *          .stream().anyMatch(Atendimento::ocupaAgenda)
- *          (cada modalidade diz se ocupa a agenda; sem SQL com status na mão)
+ *       -> consulta legada de inícios idênticos; não é usada para disponibilidade.
+ *
+ *   findByProfissionalIdAndDataBetween / findByPacienteIdAndDataBetween
+ *       -> AgendaService consulta o dia anterior até o seguinte e aplica conflitaCom.
+ *          Cada modalidade fornece duração e ocupaAgenda, sem SQL com status na mão.
  *
  * Emergência e cirurgia têm repositórios próprios (Leonardo Gonzaga):
  * AtendimentoEmergenciaRepository e ProcedimentoCirurgicoRepository.
@@ -52,4 +57,7 @@ public interface AtendimentoRepository extends JpaRepository<Atendimento, Long> 
 
     List<Atendimento> findByProfissionalIdAndDataAndHorario(Long profissionalId, LocalDate data,
             LocalTime horario);
+    List<Atendimento> findByProfissionalIdAndDataBetween(Long profissionalId, LocalDate inicio, LocalDate fim);
+
+    List<Atendimento> findByPacienteIdAndDataBetween(Long pacienteId, LocalDate inicio, LocalDate fim);
 }

@@ -1,4 +1,9 @@
 <!doctype html>
+<!--
+  STATUS: IMPLEMENTADO.
+  SPRINT 3: Agendamento e listagem com sala e duração; erros usam a mensagem da API.
+  RESPONSÁVEL: Grupo (Sprint 3)
+-->
 <html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
@@ -139,6 +144,15 @@
                   <input type="text" id="descricao" name="descricao" placeholder="Ex.: Apendicectomia" required />
                 </div>
 
+                <div class="form-group">
+                  <label for="sala">Sala cirúrgica</label>
+                  <select id="sala" required><option value="" selected disabled>Selecione a sala</option></select>
+                </div>
+                <div class="form-group">
+                  <label for="duracao">Duração (min)</label>
+                  <input id="duracao" type="number" min="15" max="720" step="1" value="60" required />
+                </div>
+
                 <div class="form-group full-width">
                   <label for="obsPre">Observações pré-operatórias</label>
                   <textarea id="obsPre" name="obsPre" placeholder="Ex.: Jejum de 8 horas"></textarea>
@@ -179,6 +193,8 @@
                     <th>Paciente</th>
                     <th>Procedimento</th>
                     <th>Tipo</th>
+                    <th>Sala</th>
+                    <th>Duração</th>
                     <th>Realizado</th>
                     <th>Situação</th>
                     <th>Ações</th>
@@ -187,7 +203,7 @@
 
                 <tbody id="tabela-cirurgias">
                   <tr>
-                    <td colspan="7" class="muted">Selecione um cirurgião para ver os procedimentos.</td>
+                    <td colspan="9" class="muted">Selecione um cirurgião para ver os procedimentos.</td>
                   </tr>
                 </tbody>
               </table>
@@ -202,6 +218,8 @@
       const mensagem = document.getElementById("mensagem");
       const tabela = document.getElementById("tabela-cirurgias");
       const filtroCirurgiao = document.getElementById("filtro-cirurgiao");
+
+      const nomeSala = {};
 
       const textoTipo = { ELETIVA: "Eletiva", URGENCIA: "Urgência", EMERGENCIA: "Emergência" };
 
@@ -229,6 +247,11 @@
       // PREENCHE OS SELECTS DE PACIENTE E CIRURGIÃO
       async function carregarSelects() {
         try {
+          const salas = await api.get("/consultas/cirurgias/salas");
+          salas.forEach((sala) => {
+            nomeSala[sala.valor] = sala.descricao;
+            document.getElementById("sala").add(new Option(sala.descricao, sala.valor));
+          });
           const pacientes = await api.get("/pacientes");
           const selectPaciente = document.getElementById("paciente");
           pacientes.forEach((p) => {
@@ -255,7 +278,7 @@
           const lista = await api.get("/consultas/procedimentos?cirurgiaoId=" + filtroCirurgiao.value);
 
           if (lista.length === 0) {
-            tabela.innerHTML = '<tr><td colspan="7" class="muted">Nenhum procedimento para este cirurgião.</td></tr>';
+            tabela.innerHTML = '<tr><td colspan="9" class="muted">Nenhum procedimento para este cirurgião.</td></tr>';
             return;
           }
 
@@ -275,6 +298,8 @@
                 <td>${api.escapar(p.paciente.nome)}</td>
                 <td>${api.escapar(p.descricaoProcedimento)}</td>
                 <td>${textoTipo[p.tipoCirurgia]}</td>
+                <td>${api.escapar(nomeSala[p.sala] || p.sala)}</td>
+                <td>${api.escapar(p.duracaoMinutos)} min</td>
                 <td${p.inicioEfetivo ? "" : ' class="muted"'}>${realizado(p)}</td>
                 <td><span class="badge ${corStatus[p.status]}">${textoStatus[p.status]}</span></td>
                 <td class="actions">${acoes}</td>
@@ -282,7 +307,7 @@
             })
             .join("");
         } catch (erro) {
-          tabela.innerHTML = '<tr><td colspan="7" class="muted">Não foi possível carregar os procedimentos.</td></tr>';
+          tabela.innerHTML = '<tr><td colspan="9" class="muted">Não foi possível carregar os procedimentos.</td></tr>';
           api.mostrarMensagem(mensagem, erro.message, "erro");
         }
       }
@@ -301,6 +326,8 @@
             horario: document.getElementById("horario").value,
             descricaoProcedimento: document.getElementById("descricao").value,
             tipoCirurgia: document.getElementById("tipoCirurgia").value,
+            sala: document.getElementById("sala").value,
+            duracaoMinutos: Number(document.getElementById("duracao").value),
             observacoesPreOperatorias: document.getElementById("obsPre").value,
           });
 

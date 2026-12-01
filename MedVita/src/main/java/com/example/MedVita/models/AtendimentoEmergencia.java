@@ -15,6 +15,9 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
 /*
+ * SPRINT 3: Emergências têm duração de agenda zero e continuam sem reserva.
+ * RESPONSÁVEL: Grupo (Sprint 3)
+ *
  * =========================================================
  * ATENDIMENTO DE EMERGÊNCIA  (subclasse de Atendimento)
  * =========================================================
@@ -155,6 +158,9 @@ public class AtendimentoEmergencia extends Atendimento {
         }
         status = novo;
     }
+
+    @Override
+    public int getDuracaoMinutos() { return 0; }
 
     //GETTERS
 

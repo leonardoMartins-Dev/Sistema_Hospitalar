@@ -1,4 +1,9 @@
 <!doctype html>
+<!--
+  STATUS: IMPLEMENTADO.
+  SPRINT 3: Pesquisa combinada por paciente, profissional, modalidade, situação, período e ordem.
+  RESPONSÁVEL: Grupo (Sprint 3)
+-->
 <html xmlns:th="http://www.thymeleaf.org" lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
@@ -132,6 +137,41 @@
                 <tbody id="tabela-agenda">
                   <tr><td colspan="8" class="muted">Carregando...</td></tr>
                 </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div><h2>Pesquisar atendimentos</h2>
+              <p>Combine os filtros para consultar todas as modalidades.</p></div></div>
+            <form id="form-pesquisa">
+              <div class="form-grid">
+                <div class="form-group"><label for="pesquisa-paciente">Paciente</label>
+                  <select id="pesquisa-paciente" name="pacienteId"><option value="">Todos os pacientes</option></select></div>
+                <div class="form-group"><label for="pesquisa-profissional">Profissional</label>
+                  <select id="pesquisa-profissional" name="profissionalId"><option value="">Todos os profissionais</option></select></div>
+                <div class="form-group"><label for="pesquisa-tipo">Modalidade</label>
+                  <select id="pesquisa-tipo" name="tipo"><option value="">Todas as modalidades</option></select></div>
+                <div class="form-group"><label for="pesquisa-status">Situação</label>
+                  <select id="pesquisa-status" name="status"><option value="">Todas as situações</option></select></div>
+                <div class="form-group"><label for="pesquisa-inicio">Data inicial</label>
+                  <input type="date" id="pesquisa-inicio" name="dataInicio" /></div>
+                <div class="form-group"><label for="pesquisa-fim">Data final</label>
+                  <input type="date" id="pesquisa-fim" name="dataFim" /></div>
+                <div class="form-group"><label for="pesquisa-ordem">Ordenação</label>
+                  <select id="pesquisa-ordem" name="ordem">
+                    <option value="DATA_DESC">Mais recentes primeiro</option>
+                    <option value="DATA">Mais antigos primeiro</option>
+                    <option value="PACIENTE">Nome do paciente</option>
+                    <option value="PROFISSIONAL">Nome do profissional</option>
+                  </select></div>
+              </div>
+              <div class="form-actions"><button type="submit" class="btn">Pesquisar</button></div>
+            </form>
+            <div class="table-wrapper" style="margin-top: 1.4rem">
+              <table class="table">
+                <thead><tr><th>Data</th><th>Horário</th><th>Modalidade</th><th>Paciente</th><th>Profissional</th><th>Situação</th></tr></thead>
+                <tbody id="tabela-pesquisa"><tr><td colspan="6" class="muted">Carregando...</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -276,6 +316,7 @@
           await api.put("/consultas/" + id + "/" + acao, corpo);
           api.mostrarMensagem(mensagem, texto, "sucesso");
           carregar();
+          pesquisarAtendimentos();
         } catch (erro) {
           api.mostrarMensagem(mensagem, erro.message, "erro");
         }
@@ -315,6 +356,7 @@
           cardEncaminhar.hidden = true;
           api.mostrarMensagem(mensagem, "Paciente encaminhado.", "sucesso");
           carregar();
+          pesquisarAtendimentos();
         } catch (erro) {
           api.mostrarMensagem(mensagem, erro.message, "erro");
         }
@@ -328,6 +370,49 @@
           api.mostrarMensagem(mensagem, erro.message, "erro");
         }
       }
+
+      const formPesquisa = document.getElementById("form-pesquisa");
+      const tabelaPesquisa = document.getElementById("tabela-pesquisa");
+      Object.entries(textoTipo).forEach(([valor, nome]) =>
+        document.getElementById("pesquisa-tipo").add(new Option(nome, valor)));
+      Object.entries(textoStatus).forEach(([valor, nome]) =>
+        document.getElementById("pesquisa-status").add(new Option(nome, valor)));
+
+      async function carregarFiltrosPesquisa() {
+        try {
+          const [pacientes, profissionais] = await Promise.all([api.get("/pacientes"), api.get("/profissionais")]);
+          pacientes.forEach((paciente) => document.getElementById("pesquisa-paciente").add(new Option(paciente.nome, paciente.id)));
+          profissionais.forEach((profissional) => document.getElementById("pesquisa-profissional").add(new Option(profissional.nome, profissional.id)));
+        } catch (erro) {
+          api.mostrarMensagem(mensagem, erro.message, "erro");
+        }
+      }
+
+      async function pesquisarAtendimentos() {
+        const parametros = new URLSearchParams();
+        new FormData(formPesquisa).forEach((valor, nome) => { if (valor) parametros.set(nome, valor); });
+        try {
+          const lista = await api.get("/consultas?" + parametros);
+          tabelaPesquisa.innerHTML = lista.map((atendimento) => `<tr>
+            <td>${api.formatarData(atendimento.data)}</td>
+            <td>${api.formatarHora(atendimento.horario)}</td>
+            <td>${api.escapar(textoTipo[atendimento.tipo])}</td>
+            <td>${api.escapar(atendimento.paciente.nome)}</td>
+            <td>${api.escapar(atendimento.profissional?.nome || "Não atribuído")}</td>
+            <td>${badge(atendimento.status)}</td>
+          </tr>`).join("") || '<tr><td colspan="6" class="muted">Nenhum atendimento encontrado.</td></tr>';
+        } catch (erro) {
+          tabelaPesquisa.innerHTML = '<tr><td colspan="6" class="muted">Não foi possível pesquisar os atendimentos.</td></tr>';
+          api.mostrarMensagem(mensagem, erro.message, "erro");
+        }
+      }
+
+      formPesquisa.addEventListener("submit", (evento) => {
+        evento.preventDefault();
+        pesquisarAtendimentos();
+      });
+      carregarFiltrosPesquisa();
+      pesquisarAtendimentos();
 
       campoData.addEventListener("change", carregar);
 

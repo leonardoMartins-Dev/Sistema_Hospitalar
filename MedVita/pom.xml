@@ -28,6 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>17</java.version>
+		<!-- Mockito/ByteBuddy em JDKs mais novos que o 17 (ex.: 25+) precisam desta flag; no 17 ela não muda nada -->
+		<argLine>-Dnet.bytebuddy.experimental=true</argLine>
 	</properties>
 	<dependencies>
 		<!-- Dependência do Spring Boot Web -->
